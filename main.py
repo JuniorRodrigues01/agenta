@@ -106,7 +106,8 @@ def pedido_editar(pedido_id:int,request:Request,db:Session=Depends(get_db)):
     initial={"cliente_nome":p.cliente_nome,"cliente_telefone":p.cliente_telefone,"evento_id":p.evento_id or "","data_entrega":p.data_entrega.isoformat(),"hora_entrega":p.hora_entrega,"forma_pagamento":p.forma_pagamento,"status_pagamento":p.status_pagamento,"status_entrega":p.status_entrega,"valor_total":float(p.valor_total),"valor_pago":float(p.valor_pago),"observacoes":p.observacoes}
     items=[]
     for it in p.itens:
-        items.append({"modelo_id":it.modelo_id,"nome":it.nome_item,"personalizado":it.eh_personalizado,"quantidade":it.quantidade_buques,"preco_unitario":float(it.preco_unitario),"observacao":it.observacao_item,"insumos":[{"insumo_id":x.insumo_id,"nome_avulso":x.nome_insumo_avulso,"quantidade":x.quantidade_por_buque} for x in it.insumos] if it.eh_personalizado else []})
+        frozen=[{"insumo_id":x.insumo_id,"nome_avulso":x.nome_insumo_avulso,"quantidade":x.quantidade_por_buque} for x in it.insumos]
+        items.append({"modelo_id":it.modelo_id,"nome":it.nome_item,"personalizado":it.eh_personalizado,"quantidade":it.quantidade_buques,"preco_unitario":float(it.preco_unitario),"observacao":it.observacao_item,"insumos":frozen if it.eh_personalizado else [],"snapshot_insumos":frozen})
     modelos,modelo_data,insumos,insumo_data=pedido_catalogo(db)
     eventos,eventos_data=pedido_eventos(db,p.evento)
     return page(request,"pedido_form.html",db,pedido=p,initial=initial,initial_items=items,eventos=eventos,eventos_data=eventos_data,modelos=modelos,modelo_data=modelo_data,insumos=insumos,insumo_data=insumo_data)
