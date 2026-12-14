@@ -52,6 +52,11 @@ def page(request, name, db, **ctx):
     user=require_user(request,db)
     return templates.TemplateResponse(request=request, name=name, context={"request":request,"user":user,"atelier":ATELIER_NAME,"today":date.today(),**ctx})
 
+def pedido_eventos(db, incluir=None):
+    eventos=db.query(Evento).filter_by(status="aberto").order_by(Evento.data_evento,Evento.nome).all()
+    if incluir and all(e.id!=incluir.id for e in eventos): eventos.insert(0,incluir)
+    return eventos,[{"id":e.id,"nome":e.nome} for e in eventos]
+
 def pedido_catalogo(db):
     modelos=db.query(ModeloBuque).filter_by(ativo=True).order_by(ModeloBuque.ordem).all()
     data=[]
@@ -91,7 +96,8 @@ def agenda(request:Request,db:Session=Depends(get_db)):
 @app.get("/pedidos/novo")
 def pedido_novo(request:Request,db:Session=Depends(get_db)):
     modelos,modelo_data,insumos,insumo_data=pedido_catalogo(db)
-    return page(request,"pedido_form.html",db,pedido=None,initial=None,initial_items=[],eventos=db.query(Evento).filter_by(status="aberto").all(),modelos=modelos,modelo_data=modelo_data,insumos=insumos,insumo_data=insumo_data)
+    eventos,eventos_data=pedido_eventos(db)
+    return page(request,"pedido_form.html",db,pedido=None,initial=None,initial_items=[],eventos=eventos,eventos_data=eventos_data,modelos=modelos,modelo_data=modelo_data,insumos=insumos,insumo_data=insumo_data)
 
 @app.get("/pedidos/{pedido_id}/editar")
 def pedido_editar(pedido_id:int,request:Request,db:Session=Depends(get_db)):
@@ -102,7 +108,8 @@ def pedido_editar(pedido_id:int,request:Request,db:Session=Depends(get_db)):
     for it in p.itens:
         items.append({"modelo_id":it.modelo_id,"nome":it.nome_item,"personalizado":it.eh_personalizado,"quantidade":it.quantidade_buques,"preco_unitario":float(it.preco_unitario),"observacao":it.observacao_item,"insumos":[{"insumo_id":x.insumo_id,"nome_avulso":x.nome_insumo_avulso,"quantidade":x.quantidade_por_buque} for x in it.insumos] if it.eh_personalizado else []})
     modelos,modelo_data,insumos,insumo_data=pedido_catalogo(db)
-    return page(request,"pedido_form.html",db,pedido=p,initial=initial,initial_items=items,eventos=db.query(Evento).filter_by(status="aberto").all(),modelos=modelos,modelo_data=modelo_data,insumos=insumos,insumo_data=insumo_data)
+    eventos,eventos_data=pedido_eventos(db,p.evento)
+    return page(request,"pedido_form.html",db,pedido=p,initial=initial,initial_items=items,eventos=eventos,eventos_data=eventos_data,modelos=modelos,modelo_data=modelo_data,insumos=insumos,insumo_data=insumo_data)
 
 @app.post("/api/pedidos")
 async def pedido_salvar(request:Request,db:Session=Depends(get_db)):
